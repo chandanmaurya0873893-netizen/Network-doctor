@@ -64,8 +64,10 @@ const P=[
 ["Active connections dekhein","netstat -ano","Anjaan IP ho to PID Task Manager me match karein."],
 ["Network par anjaan devices?","arp -a","Router me device list dekhein, Wi-Fi password badlein, WPS band karein."],
 ["Firewall aur scan","netsh advfirewall show allprofiles","Firewall on rakhein, antivirus full scan karein. Gambhir ho to PC network se alag karein aur IT/security team ko batayein."]]]
-];
-const app=document.getElementById('app');
+ ,["Printer network par nahi chal raha",[
+["Printer on hai aur IP sahi hai?","ping <printer-IP>","Fail ho to cable, Wi-Fi aur printer ka IP check karein."],
+["Print queue atki hai?","net stop spooler && net start spooler","CMD ko Run as administrator se kholein."]]]
+];const app=document.getElementById('app');
 function el(t,text,cls){const e=document.createElement(t);e.textContent=text||'';if(cls)e.className=cls;return e}
 function home(){
   const s=el('input');s.placeholder='Problem search karein, jaise slow ya DNS';s.setAttribute('aria-label','Problem search');
