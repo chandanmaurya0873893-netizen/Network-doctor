@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<title>Network Doctor</title>
+<meta name="claude:search" content="A Hinglish network troubleshooting guide. Pick a networking problem and follow step by step checks with Windows and Cisco commands.">
+<style>
+:root{--bg:#eef3f6;--card:#fff;--ink:#132a3a;--mute:#526878;--line:#c7d5de;--acc:#00677f;--code:#e3ecf1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1c25;--card:#172833;--ink:#e6f0f5;--mute:#9db3c1;--line:#2e4655;--acc:#4cc4d9;--code:#0b151c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1c25;--card:#172833;--ink:#e6f0f5;--mute:#9db3c1;--line:#2e4655;--acc:#4cc4d9;--code:#0b151c}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 16px}
+h1{margin:0;font-size:1.8rem}p{color:var(--mute)}
+input,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:12px}
+input{width:100%;box-sizing:border-box;margin-bottom:12px}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc)}
+.item{display:block;width:100%;text-align:left;margin-bottom:8px;border-left:6px solid var(--acc)}
+.step{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin:12px 0}
+.step h2{margin:0;font-size:1.15rem}
+pre{background:var(--code);padding:10px;border-radius:6px;overflow-x:auto}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>Network Doctor</h1>
+<p>Apni problem chuniye, phir ek-ek step check kijiye.</p>
+<div id="app"></div>
+</main>
+<script>
+// har step: [kya check karein, command, fix]
+const P=[
+["Internet bilkul nahi chal raha",[
+["Cable, Wi-Fi aur router ki lights check karein","","Cable dobara lagayein, router 30 second band karke chalu karein."],
+["Kya PC ko sahi IP mila hai?","ipconfig /all","169.254.x.x dikhe to DHCP se IP nahi mila: ipconfig /release phir ipconfig /renew."],
+["Gateway tak ping karein","ping <gateway-IP>","Fail ho to LAN, Wi-Fi, VLAN ya switch port check karein."],
+["Bahar ke IP ko ping karein","ping 8.8.8.8","Gateway chale par ye fail ho to router ka WAN, NAT ya ISP check karein."],
+["Naam se ping karein","ping google.com","IP chale par naam fail ho to DNS problem hai: DNS 8.8.8.8 set karein."]]],
+["Website nahi khul rahi (DNS)",[
+["DNS jawab de raha hai?","nslookup google.com","Timeout aaye to DNS server badlein (8.8.8.8 ya 1.1.1.1)."],
+["Purana DNS cache saaf karein","ipconfig /flushdns","Browser band karke dobara kholein."],
+["Proxy ya VPN check karein","netsh winhttp show proxy","Anjaan proxy hata dein, VPN band karke test karein."]]],
+["Network slow hai",[
+["Delay aur packet loss dekhein","ping -n 50 8.8.8.8","Loss ho to cable, Wi-Fi signal ya ISP line check karein."],
+["Raaste me kahan delay hai?","tracert 8.8.8.8","Jis hop se delay lagatar badhe, wahan jaanch karein."],
+["Kaun bandwidth le raha hai?","netstat -ano","Bhaari download, backup ya anjaan process band karein."],
+["Switch port errors dekhein","show interfaces","CRC errors ya duplex mismatch ho to cable badlein, speed/duplex sahi karein."]]],
+["Wi-Fi baar-baar disconnect hota hai",[
+["Signal kitna hai?","netsh wlan show interfaces","60% se kam ho to router ke paas jayein ya access point lagayein."],
+["Channel par bheed?","netsh wlan show networks mode=bssid","2.4 GHz me channel 1, 6 ya 11 chunein, ya 5 GHz use karein."],
+["Driver aur power saving","","Wi-Fi driver update karein, adapter ki power saving band karein."]]],
+["IP address conflict",[
+["Apna IP aur MAC dekhein","ipconfig /all","Static IP ko DHCP range se bahar rakhein."],
+["Us IP par doosra MAC?","arp -a","Doosra device dhoondh kar uska IP badlein, phir ipconfig /renew."]]],
+["VLAN ya switch par device connect nahi",[
+["Port up hai?","show ip interface brief","Administratively down ho to interface me no shutdown dein."],
+["Port sahi VLAN me hai?","show vlan brief","switchport access vlan <number> se sahi VLAN dein."],
+["Trunk par VLAN allowed hai?","show interfaces trunk","switchport trunk allowed vlan add <number> dein."],
+["Routing hai?","show ip route","VLAN ke beech inter-VLAN routing aur gateway check karein."]]],
+["Attack ya anjaan traffic ka shak",[
+["Active connections dekhein","netstat -ano","Anjaan IP ho to PID Task Manager me match karein."],
+["Network par anjaan devices?","arp -a","Router me device list dekhein, Wi-Fi password badlein, WPS band karein."],
+["Firewall aur scan","netsh advfirewall show allprofiles","Firewall on rakhein, antivirus full scan karein. Gambhir ho to PC network se alag karein aur IT/security team ko batayein."]]]
+,["Printer network par nahi chal raha",[
+["Printer on hai aur IP sahi hai?","ping <printer-IP>","Fail ho to cable, Wi-Fi aur printer ka IP check karein."],
+["Print queue atki hai?","net stop spooler && net start spooler","CMD ko Run as administrator se kholein."]]],
+["VPN connect nahi ho raha",[
+["Internet bina VPN ke chal raha hai?","ping 8.8.8.8","Pehle internet theek karein."],
+["VPN server tak pahunch hai?","powershell Test-NetConnection <vpn-server> -Port 443","Port VPN ke hisaab se badlein. Fail ho to IT team se server aur firewall check karwayein."],
+["Login aur time sahi hai?","","Password, OTP aur PC ka date/time check karein."]]],
+["Remote Desktop connect nahi ho raha",[
+["Doosra PC on aur network par hai?","ping <PC-IP>","Ping block bhi ho sakta hai, agla step zaroor karein."],
+["3389 port khula hai?","powershell Test-NetConnection <PC-IP> -Port 3389","False ho to us PC par Remote Desktop aur firewall rule check karein."]]],
+["Shared folder nahi khul raha",[
+["445 port tak pahunch hai?","powershell Test-NetConnection <PC-IP> -Port 445","File sharing on karein aur network profile Private rakhein."],
+["Purana login atka hai?","net use","net use <share-path> /delete se hatayein, phir dobara login karein."]]],
+["DHCP se IP nahi mil raha (169.254)",[
+["Naya IP maangein","ipconfig /release && ipconfig /renew","Cable, Wi-Fi aur DHCP server check karein."],
+["Switch ya router par DHCP pool dekhein","show ip dhcp pool","Pool bhar gaya ho to range badhayein. Dusre VLAN me ho to ip helper-address dein."]]],
+["Switch port down ya cable kharab",[
+["Port ka status","show interfaces status","err-disabled ho to wajah theek karein, phir port par shutdown aur no shutdown dein."],
+["Cable aur link light","","Doosri cable aur doosra port try karein."]]],
+["Email ya Outlook nahi chal raha",[
+["Mail server ka naam resolve hota hai?","nslookup <mail-server>","Fail ho to DNS check karein."],
+["Port khula hai?","powershell Test-NetConnection <mail-server> -Port 443","Outlook Web me login karke dekhein. Wahan chale to Outlook profile repair karein."]]]
+];
+const app=document.getElementById('app');
+function el(t,text,cls){const e=document.createElement(t);e.textContent=text||'';if(cls)e.className=cls;return e}
+function home(){
+  const s=el('input');s.placeholder='Problem search karein, jaise slow ya DNS';s.setAttribute('aria-label','Problem search');
+  const list=el('div');
+  function draw(){
+    list.textContent='';
+    const q=s.value.toLowerCase();
+    P.filter(p=>JSON.stringify(p).toLowerCase().includes(q)).forEach(p=>{const b=el('button',p[0],'item');b.onclick=()=>step(p,0);list.append(b)});
+    if(!list.children.length)list.append(el('p','Kuch nahi mila. Chhota shabd try karein, jaise ping ya VLAN.'));
+  }
+  s.oninput=draw;app.textContent='';app.append(s,list);draw();
+}
+function step(p,i){
+  app.textContent='';
+  const c=el('div','','step'),row=el('div','','row');
+  const btn=(t,f)=>{const b=el('button',t);b.onclick=f;row.append(b)};
+  if(i>=p[1].length){
+    c.append(el('h2','Saare steps ho gaye'),el('p','Problem abhi bhi hai to har command ka output note karke network admin ya ISP ko bhejein.'));
+  }else{
+    const [q,cmd,fix]=p[1][i];
+    c.append(el('p',p[0]+', step '+(i+1)+' / '+p[1].length),el('h2',q));
+    if(cmd)c.append(el('pre',cmd));
+    c.append(el('p',fix));
+    btn('Theek ho gaya',()=>{c.textContent='';c.append(el('h2','Badhiya, problem solve ho gayi'));row.textContent='';btn('Nayi problem',home);c.append(row)});
+    btn('Abhi nahi, agla step',()=>step(p,i+1));
+  }
+  if(i>0)btn('Pichhla',()=>step(p,i-1));
+  btn('Saari problems',home);
+  c.append(row);app.append(c);
+}
+home();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
